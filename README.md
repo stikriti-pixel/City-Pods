@@ -4,6 +4,8 @@ Static website for **City Pods · Urban Living**, a Philadelphia-area design-bui
 
 ## Structure
 - `index.html`: the complete site (HTML, CSS and JS in one file)
+- `visualizer/`: Room Visualizer page
+- `server.js`: Node server for the site and the visualizer API
 - `img/`: photos, illustrations (`svc-design.svg`, `svc-pm.svg`) and the web copy of the 60-second video
 - `assets/video-source/`: full-quality 60-second brand video (not used by the site)
 - `assets/brand/`: logo JPEGs and Instagram graphics
@@ -32,5 +34,8 @@ then visit http://localhost:8000
 - Install command: `npm install`
 - Build command: `npm run build`
 - Output directory: `dist`
-- Start command: `npm start` (serves `dist/` on the port Hostinger provides)
+- Start command: `npm start` (runs `server.js`, which serves `dist/` and the Room Visualizer API on the port Hostinger provides)
 - Node version: 18 or newer
+
+## Room Visualizer
+`/visualizer/` lets homeowners upload a photo of a bathroom, kitchen or living room and see it redesigned in up to four styles by Google's Gemini image model. It needs a `GEMINI_API_KEY` environment variable on the host. See `docs/Room-Visualizer-Setup.md`. The Netlify drag-and-drop deploy serves the page but not its API, so the visualizer only works on the Node.js (Hostinger) deploy.

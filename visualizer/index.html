@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>City Pods · Room Visualizer</title>
+<meta name="description" content="Upload a photo of your bathroom, kitchen or living room and see it redesigned in four styles, with a ballpark price. From City Pods, Philadelphia design-build.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Layout: black brand header, then a two-column workbench: setup on the left, the before/after viewer and design options on the right. Matches the City Pods estimators (square corners, yellow uprights). */
+:root{
+  --bg:#f2f1ec; --card:#ffffff; --ink:#0d0d0c; --muted:#5f5d56; --line:#d6d3c9; --soft:#f6f1cf;
+  --brand:#d6c531; --mist:#a7a59c; --warn:#9a5b12; --warn-bg:#fbf0dc; --ok:#2f6b3a; --ok-bg:#e4f1e5;
+  --f-display:"Outfit","Avenir Next","Century Gothic",system-ui,sans-serif;
+  --f-body:"Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;font-family:var(--f-body);background:var(--bg);color:var(--ink);font-size:15px;line-height:1.45}
+h1,h2,h3{font-family:var(--f-display);margin:0;letter-spacing:-.01em;text-wrap:balance}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+a{color:inherit}
+
+header{background:var(--ink);color:#f2f1ec;border-bottom:4px solid var(--brand)}
+.hwrap{max-width:1240px;margin:0 auto;padding:20px 16px 18px;display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+.lock{display:flex;flex-direction:column;gap:6px;text-decoration:none;color:inherit}
+.wm{font-family:var(--f-display);font-weight:800;font-size:30px;line-height:.9;letter-spacing:-.02em;white-space:nowrap}
+.wm .bar{display:inline-block;width:.16em;height:.71em;background:var(--brand);margin:0 .07em;vertical-align:baseline}
+.lock small{font-family:var(--f-display);font-weight:500;font-size:9.5px;letter-spacing:.62em;color:var(--mist)}
+.htxt{text-align:right}
+.htxt h1{font-size:22px;font-weight:700}
+.htxt p{margin:3px 0 0;color:var(--mist);font-size:14px}
+@media (max-width:640px){.htxt{text-align:left}}
+
+main{max-width:1240px;margin:0 auto;padding:20px 16px 64px;display:grid;grid-template-columns:minmax(0,400px) minmax(0,1fr);gap:20px;align-items:start}
+@media (max-width:920px){main{grid-template-columns:minmax(0,1fr)}}
+.col{display:flex;flex-direction:column;gap:14px;min-width:0}
+.card{background:var(--card);border:1px solid var(--line);padding:18px}
+.card h2{font-size:18px;font-weight:700;display:flex;align-items:center;gap:9px;margin-bottom:12px}
+.num{display:inline-grid;place-items:center;width:24px;height:24px;background:var(--brand);color:var(--ink);font-family:var(--f-display);font-size:12px;font-weight:700;flex:none}
+.card h2 small{margin-left:auto;font-family:var(--f-body);font-size:12.5px;font-weight:500;color:var(--muted)}
+.hint{color:var(--muted);font-size:13px;margin:0}
+.lbl{display:block;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:14px 0 6px}
+
+/* choice tiles */
+.rooms{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tile{position:relative}
+.tile input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.tile span{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 6px;border:1.5px solid var(--line);background:var(--card);font-family:var(--f-display);font-weight:600;font-size:14px;text-align:center;cursor:pointer;height:100%}
+.tile svg{width:26px;height:26px}
+.tile input:checked+span{border-color:var(--ink);background:var(--soft);box-shadow:inset 0 -3px 0 var(--brand)}
+.tile input:focus-visible+span{outline:2px solid var(--ink);outline-offset:2px}
+.seg{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:6px}
+.seg .tile span{flex-direction:column;align-items:flex-start;text-align:left;padding:10px 12px;font-size:14px}
+.seg .tile em{font-style:normal;font-family:var(--f-body);font-weight:400;font-size:12px;color:var(--muted);line-height:1.3}
+
+/* upload */
+.drop{display:flex;gap:12px;align-items:center;border:1.5px dashed var(--line);background:#faf9f6;padding:14px;cursor:pointer;position:relative}
+.drop:hover,.drop.over{border-color:var(--ink)}
+.drop input{position:absolute;width:1px;height:1px;opacity:0}
+.drop b{display:block;font-family:var(--f-display);font-weight:600}
+.drop svg{flex:none}
+.preview{display:flex;gap:12px;align-items:center;margin-top:10px}
+.preview img{width:96px;height:72px;object-fit:cover;border:1px solid var(--line)}
+.preview button{background:none;border:0;padding:0;font-size:13px;text-decoration:underline;cursor:pointer;color:var(--muted)}
+.msg{font-size:13px;margin:8px 0 0}
+.msg.err{color:var(--warn)}
+
+/* styles */
+.styles{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.st{position:relative}
+.st input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.st span{display:flex;flex-direction:column;gap:6px;padding:9px 10px;border:1.5px solid var(--line);cursor:pointer;height:100%}
+.st b{font-family:var(--f-display);font-weight:600;font-size:13.5px;line-height:1.2}
+.st i{display:flex;height:8px}
+.st i s{flex:1}
+.st input:checked+span{border-color:var(--ink);background:var(--soft)}
+.st input:checked+span b::before{content:"✓ ";color:var(--ink)}
+.st input:focus-visible+span{outline:2px solid var(--ink);outline-offset:2px}
+.st input:disabled+span{opacity:.45;cursor:not-allowed}
+textarea{width:100%;border:1px solid var(--line);padding:9px 10px;min-height:64px;resize:vertical;background:#fff}
+.btn{display:block;width:100%;background:var(--brand);color:var(--ink);border:0;padding:15px;font-family:var(--f-display);font-size:15px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;cursor:pointer}
+.btn:hover{filter:brightness(.95)}
+.btn:disabled{opacity:.5;cursor:not-allowed;filter:none}
+.btn.dark{background:var(--ink);color:#f2f1ec}
+.btn.sm{display:inline-block;width:auto;padding:9px 14px;font-size:12.5px}
+.btn.line{background:transparent;border:1.5px solid var(--ink);color:var(--ink)}
+
+/* viewer */
+.stage{position:relative;width:100%;max-width:100%;aspect-ratio:4/3;max-height:72vh;background:#1b1b19;overflow:hidden;user-select:none;touch-action:pan-y}
+.stage img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+#afterImg{clip-path:inset(0 0 0 50%)}
+.handle{position:absolute;top:0;bottom:0;left:50%;width:3px;margin-left:-1.5px;background:var(--brand);pointer-events:none}
+.handle::after{content:"";position:absolute;top:50%;left:50%;width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:50%;background:var(--brand);box-shadow:0 2px 10px rgba(0,0,0,.35);
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath d='M16 14l-6 6 6 6M24 14l6 6-6 6' fill='none' stroke='%230d0d0c' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+#slider{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:ew-resize}
+#slider:focus-visible~.handle::after{outline:3px solid #fff;outline-offset:2px}
+.tag{position:absolute;top:10px;font-family:var(--f-display);font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;padding:5px 9px;pointer-events:none}
+.tag.b{left:10px;background:rgba(13,13,12,.8);color:#f2f1ec}
+.tag.a{right:10px;background:var(--brand);color:var(--ink)}
+.wmk{position:absolute;right:10px;bottom:10px;background:rgba(13,13,12,.72);color:#f2f1ec;font-size:11.5px;padding:5px 9px;border-left:3px solid var(--brand);pointer-events:none}
+.empty{position:absolute;inset:0;display:grid;place-items:center;padding:24px;color:#e9e7df;text-align:center}
+.empty ol{list-style:none;padding:0;margin:14px 0 0;display:grid;gap:8px;text-align:left;font-size:14px}
+.empty li{display:flex;gap:10px;align-items:baseline}
+.empty li i{font-style:normal;font-family:var(--f-display);font-weight:700;background:var(--brand);color:var(--ink);width:22px;height:22px;display:inline-grid;place-items:center;flex:none;font-size:12px}
+.empty h3{font-size:22px;color:#fff}
+.busy{position:absolute;inset:0;display:grid;place-items:center;background:rgba(13,13,12,.55);color:#fff;text-align:center;font-family:var(--f-display);font-size:16px}
+.spin{width:28px;height:28px;border:3px solid rgba(255,255,255,.3);border-top-color:var(--brand);border-radius:50%;animation:sp .9s linear infinite;margin:0 auto 10px}
+.spin.dk{border-color:var(--line);border-top-color:var(--ink);width:22px;height:22px;margin:0 auto 6px}
+@keyframes sp{to{transform:rotate(1turn)}}
+@media (prefers-reduced-motion:reduce){.spin{animation-duration:3s}}
+.vbar{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-top:12px}
+.vbar .nm{font-family:var(--f-display);font-size:20px;font-weight:700}
+.vbar .pr{font-variant-numeric:tabular-nums;font-weight:600}
+.vbar .sp{flex:1}
+
+/* options */
+.opts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:14px}
+@media (max-width:640px){.opts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.opt{display:flex;flex-direction:column;text-align:left;padding:0;border:1.5px solid var(--line);background:var(--card);cursor:pointer;min-width:0}
+.opt .th{position:relative;aspect-ratio:4/3;background:#ecebe6;display:grid;place-items:center;overflow:hidden}
+.opt .th img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.opt .th small{font-size:12px;color:var(--muted);text-align:center;padding:6px}
+.opt .tx{padding:8px 10px 10px;display:flex;flex-direction:column;gap:2px}
+.opt b{font-family:var(--f-display);font-size:14px;font-weight:600;line-height:1.2}
+.opt em{font-style:normal;font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.opt.on{border-color:var(--ink);box-shadow:inset 0 -3px 0 var(--brand)}
+.opt .err{color:var(--warn);font-size:12px;line-height:1.3}
+.opt .retry{margin-top:6px;font-size:12px;text-decoration:underline;color:var(--ink)}
+
+/* estimate + lead */
+.est{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline}
+.est big{font-family:var(--f-display);font-weight:800;font-size:clamp(26px,4vw,34px);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:480px){.grid2{grid-template-columns:1fr}}
+.f{display:flex;flex-direction:column;gap:4px}
+.f input,.f select{border:1px solid var(--line);padding:10px;background:#fff;width:100%;min-width:0}
+.consent{display:flex;gap:8px;align-items:flex-start;font-size:12.5px;color:var(--muted);margin:12px 0}
+.consent input{margin-top:3px}
+.done{background:var(--ok-bg);border:1px solid var(--ok);padding:14px}
+.done h3{color:var(--ok);font-size:17px;margin-bottom:4px}
+.disc{font-size:12px;color:var(--muted);margin:10px 0 0}
+footer{max-width:1240px;margin:0 auto;padding:0 16px 40px;font-size:12.5px;color:var(--muted)}
+</style>
+</head>
+<body>
+<header>
+  <div class="hwrap">
+    <a class="lock" href="/" aria-label="City Pods, Urban Living home"><span class="wm" aria-hidden="true">C<i class="bar"></i>TY PODS</span><small>URBAN LIVING</small></a>
+    <div class="htxt"><h1>Room Visualizer</h1><p>See your own room redesigned in four styles, with a ballpark price.</p></div>
+  </div>
+</header>
+
+<main>
+  <section class="col" aria-label="Set up your designs">
+    <div class="card">
+      <h2><span class="num">1</span>Your room</h2>
+      <div class="rooms">
+        <label class="tile"><input type="radio" name="room" value="bathroom" checked><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 12h18v3a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5v-3z"/><path d="M6 12V5a2 2 0 0 1 4 0"/><path d="M7 20l-1 2M17 20l1 2"/></svg>Bathroom</span></label>
+        <label class="tile"><input type="radio" name="room" value="kitchen"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="10" width="18" height="11"/><path d="M3 14h18M8 10V6h8v4M12 3v3"/></svg>Kitchen</span></label>
+        <label class="tile"><input type="radio" name="room" value="living"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 18v-6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v6"/><path d="M2 18h20M6 10V7a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v3"/><path d="M5 18v2M19 18v2"/></svg>Living room</span></label>
+      </div>
+      <span class="lbl">Photo of the room today</span>
+      <label class="drop" id="drop">
+        <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect x="3" y="7" width="28" height="21" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="17" cy="17.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="11" y="4" width="12" height="4" fill="currentColor"/></svg>
+        <span><b>Upload or take a photo</b><span class="hint">Stand in the doorway or a corner, in good light, and get as much of the room in frame as you can.</span></span>
+        <input type="file" id="file" accept="image/*">
+      </label>
+      <div class="preview" id="preview" hidden><img id="thumb" alt="Your room photo"><div><b id="fname" style="font-size:13.5px;word-break:break-all"></b><br><button type="button" id="clearPhoto">Use a different photo</button></div></div>
+      <p class="msg" id="upMsg" hidden></p>
+    </div>
+
+    <div class="card">
+      <h2><span class="num">2</span>How much change?</h2>
+      <div class="seg">
+        <label class="tile"><input type="radio" name="mode" value="refresh" checked><span>Refresh<em>Same layout. New finishes, fixtures and lighting.</em></span></label>
+        <label class="tile"><input type="radio" name="mode" value="redesign"><span>Full redesign<em>Open to layout changes, like a walk-in shower or a new island.</em></span></label>
+      </div>
+      <span class="lbl">Budget</span>
+      <div class="seg">
+        <label class="tile"><input type="radio" name="budget" value="value"><span>Value</span></label>
+        <label class="tile"><input type="radio" name="budget" value="mid" checked><span>Mid-range</span></label>
+        <label class="tile"><input type="radio" name="budget" value="premium"><span>Premium</span></label>
+      </div>
+      <span class="lbl">Room size</span>
+      <div class="seg">
+        <label class="tile"><input type="radio" name="size" value="small"><span>Small</span></label>
+        <label class="tile"><input type="radio" name="size" value="medium" checked><span>Medium</span></label>
+        <label class="tile"><input type="radio" name="size" value="large"><span>Large</span></label>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2><span class="num">3</span>Pick your styles<small id="stCount">4 of 4</small></h2>
+      <div class="styles" id="styles"></div>
+      <span class="lbl"><label for="notes">Anything to keep or change? (optional)</label></span>
+      <textarea id="notes" maxlength="300" placeholder="Example: keep the tub, use light floors, add more storage"></textarea>
+      <div style="margin-top:14px"><button class="btn" id="go" type="button">Create my designs</button></div>
+      <p class="msg err" id="goMsg" hidden></p>
+    </div>
+  </section>
+
+  <section class="col" aria-label="Your designs">
+    <div class="card" id="viewCard">
+      <div class="stage" id="stage">
+        <img id="beforeImg" alt="Your room today" hidden>
+        <img id="afterImg" alt="Redesigned room" hidden>
+        <div class="empty" id="empty">
+          <div>
+            <h3>Your room, redesigned</h3>
+            <ol>
+              <li><i>1</i><span>Choose the room and upload a photo of it.</span></li>
+              <li><i>2</i><span>Pick up to four styles and a budget.</span></li>
+              <li><i>3</i><span>Compare each design against your room today, with a ballpark price.</span></li>
+            </ol>
+          </div>
+        </div>
+        <span class="tag b" id="tagB" hidden>Today</span><span class="tag a" id="tagA" hidden>Redesigned</span>
+        <input type="range" id="slider" min="0" max="100" value="50" aria-label="Drag to compare your room today with the redesign" hidden>
+        <div class="handle" id="handle" hidden></div>
+        <span class="wmk" id="wmk" hidden>City Pods · Concept rendering</span>
+        <div class="busy" id="busy" hidden><div><div class="spin"></div><span id="busyTxt">Designing your room…</span></div></div>
+      </div>
+      <div class="vbar" id="vbar" hidden>
+        <div><div class="nm" id="selName"></div><div class="pr" id="selPrice"></div></div>
+        <span class="sp"></span>
+        <button class="btn sm line" type="button" id="regen">Try this style again</button>
+        <a class="btn sm dark" id="save" download="city-pods-design.jpg" href="#">Save image</a>
+      </div>
+      <div class="opts" id="opts"></div>
+      <p class="disc">Designs are AI concept renderings to help you picture the possibilities. Actual products, layout and finishes are confirmed with your City Pods designer.</p>
+    </div>
+
+    <div class="card">
+      <h2><span class="num">4</span>Ballpark price</h2>
+      <div class="est"><big id="estNum">—</big><span class="hint" id="estSub">Choose your room, budget and size.</span></div>
+      <p class="disc">Planning range for the Philadelphia area, not a contract price. Your fixed-price proposal comes after a free on-site measure.</p>
+    </div>
+
+    <div class="card" id="leadCard">
+      <h2><span class="num">5</span>Get your design and a detailed estimate</h2>
+      <p class="hint" id="leadIntro">Send us your favorite design. A City Pods designer will follow up with a detailed estimate and a free on-site measure.</p>
+      <form id="lead" novalidate>
+        <div class="grid2" style="margin-top:12px">
+          <div class="f"><label class="lbl" style="margin:0" for="lName">Name</label><input id="lName" autocomplete="name"></div>
+          <div class="f"><label class="lbl" style="margin:0" for="lPhone">Phone</label><input id="lPhone" type="tel" autocomplete="tel"></div>
+        </div>
+        <div class="grid2" style="margin-top:10px">
+          <div class="f"><label class="lbl" style="margin:0" for="lEmail">Email</label><input id="lEmail" type="email" autocomplete="email"></div>
+          <div class="f"><label class="lbl" style="margin:0" for="lZip">Zip code</label><input id="lZip" inputmode="numeric" maxlength="5" autocomplete="postal-code"></div>
+        </div>
+        <div class="f" style="margin-top:10px"><label class="lbl" style="margin:0" for="lTime">When would you like to start?</label>
+          <select id="lTime"><option value="">Choose…</option><option value="asap">As soon as possible</option><option value="1-3">In 1–3 months</option><option value="3-6">In 3–6 months</option><option value="6+">6+ months from now</option></select></div>
+        <label class="consent"><input type="checkbox" id="lConsent"> City Pods may keep my photo and designs to prepare my estimate and contact me about my project. I can ask for them to be deleted at any time.</label>
+        <button class="btn dark" type="submit" id="lSend">Send my design</button>
+        <p class="msg err" id="lMsg" hidden></p>
+      </form>
+      <div class="done" id="lDone" hidden></div>
+    </div>
+  </section>
+</main>
+<footer>City Pods · Urban Living · Design, construction and project management across Philadelphia, Chester, Delaware and Montgomery counties · <a href="/">Back to citypodsphilly.com</a></footer>
+
+<script>
+(function(){
+"use strict";
+/* ===== Ballpark pricing. Edit these ranges to match City Pods pricing. ===== */
+var PRICE = {
+  bathroom:{ value:[12000,18000], mid:[18000,28000], premium:[28000,45000], redesign:1.35 },
+  kitchen: { value:[25000,40000], mid:[40000,65000], premium:[65000,110000], redesign:1.30 },
+  living:  { value:[6000,12000],  mid:[12000,25000], premium:[25000,45000],  redesign:1.50 }
+};
+var SIZE = { small:0.8, medium:1, large:1.35 };
+var STYLES = [
+  {id:'warm-modern',  t:'Warm Modern',    f:1.02, c:['#8e6240','#efe9df','#1d1d1d','#c9b89c']},
+  {id:'classic-white',t:'Classic White',  f:1.02, c:['#ffffff','#e7e5e0','#b9bcc0','#2b3a4f']},
+  {id:'transitional', t:'Transitional',   f:1.00, c:['#cdc4b6','#9a9a96','#f1f0ec','#55585c']},
+  {id:'scandinavian', t:'Scandinavian',   f:0.97, c:['#d9c7a7','#f4f3ef','#c6c9cb','#7b7b78']},
+  {id:'industrial',   t:'Industrial Loft',f:1.00, c:['#8a4b36','#2a2a2a','#7d746a','#bdb6aa']},
+  {id:'spa',          t:'Spa Organic',    f:1.06, c:['#9cad94','#e5dccb','#c7a35a','#8e6240']},
+  {id:'bold-moody',   t:'Bold & Moody',   f:1.03, c:['#25334f','#2f4a3a','#c7a35a','#1d1d1d']},
+  {id:'farmhouse',    t:'Modern Farmhouse',f:1.00,c:['#f4f3ef','#a67b52','#1d1d1d','#d9d4c9']}
+];
+var DEFAULT_STYLES = ['warm-modern','classic-white','spa','bold-moody'];
+var MAX_STYLES = 4, FREE_IMAGES = 10;
+
+var $ = function(id){ return document.getElementById(id); };
+var photo = null;        // {dataUrl, aspect, ar, name}
+var results = {};        // styleId -> {status, image, error}
+var order = [];          // style ids in the current batch
+var current = null;      // selected style id
+var used = 0, leadSent = false, batchMeta = null;
+
+function val(name){ var el=document.querySelector('input[name="'+name+'"]:checked'); return el?el.value:null; }
+function fmt(n){ return '$'+(Math.round(n/500)*500).toLocaleString('en-US'); }
+function styleOf(id){ for(var i=0;i<STYLES.length;i++) if(STYLES[i].id===id) return STYLES[i]; return null; }
+function estimate(styleId, meta){
+  meta = meta || {room:val('room'),budget:val('budget'),mode:val('mode'),size:val('size')};
+  var p=PRICE[meta.room], r=p[meta.budget], m=(meta.mode==='redesign'?p.redesign:1)*SIZE[meta.size]*(styleId?styleOf(styleId).f:1);
+  return {low:r[0]*m, high:r[1]*m};
+}
+
+/* ----- styles picker ----- */
+$('styles').innerHTML = STYLES.map(function(s){
+  return '<label class="st"><input type="checkbox" name="style" value="'+s.id+'"'+(DEFAULT_STYLES.indexOf(s.id)>=0?' checked':'')+'><span><b>'+s.t+'</b><i>'+s.c.map(function(c){return '<s style="background:'+c+'"></s>';}).join('')+'</i></span></label>';
+}).join('');
+function pickedStyles(){ return Array.prototype.map.call(document.querySelectorAll('input[name="style"]:checked'),function(i){return i.value;}); }
+function syncStyles(){
+  var n=pickedStyles().length; $('stCount').textContent=n+' of '+MAX_STYLES;
+  document.querySelectorAll('input[name="style"]').forEach(function(i){ i.disabled = !i.checked && n>=MAX_STYLES; });
+}
+document.addEventListener('change', function(e){
+  if(e.target.name==='style') syncStyles();
+  if(['room','budget','mode','size'].indexOf(e.target.name)>=0) updateEstimate();
+});
+syncStyles();
+
+// Preselect room from ?room=kitchen
+(function(){ var q=new URLSearchParams(location.search).get('room'); var el=q&&document.querySelector('input[name="room"][value="'+q+'"]'); if(el) el.checked=true; })();
+
+/* ----- photo upload ----- */
+var AR_LIST=[['1:1',1],['4:3',4/3],['3:4',3/4],['3:2',3/2],['2:3',2/3],['16:9',16/9],['9:16',9/16],['5:4',5/4],['4:5',4/5]];
+function nearestAR(a){ var best=AR_LIST[0]; AR_LIST.forEach(function(x){ if(Math.abs(Math.log(x[1]/a))<Math.abs(Math.log(best[1]/a))) best=x; }); return best; }
+function upMsg(t,err){ $('upMsg').textContent=t; $('upMsg').hidden=!t; $('upMsg').className='msg'+(err?' err':''); }
+function loadImg(url){ return new Promise(function(res,rej){ var im=new Image(); im.onload=function(){res(im);}; im.onerror=rej; im.src=url; }); }
+var heicP=null;
+function getHeic(){
+  if(window.heic2any) return Promise.resolve(window.heic2any);
+  if(!heicP) heicP=new Promise(function(res,rej){ var s=document.createElement('script'); s.src='https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js'; s.onload=function(){ window.heic2any?res(window.heic2any):rej(); }; s.onerror=function(){ heicP=null; rej(); }; document.head.appendChild(s); });
+  return heicP;
+}
+async function takeFile(f){
+  if(!f) return;
+  if(!/^image\//.test(f.type) && !/\.(hei[cf]|jpe?g|png|webp)$/i.test(f.name)){ upMsg('Please choose a photo (JPG, PNG or iPhone HEIC).',true); return; }
+  if(f.size>30*1024*1024){ upMsg('That photo is over 30 MB. Please choose a smaller one.',true); return; }
+  upMsg('Opening your photo…');
+  var url=URL.createObjectURL(f), im;
+  try{ im=await loadImg(url); }
+  catch(e){
+    URL.revokeObjectURL(url);
+    try{
+      if(!(/hei[cf]/i.test(f.type)||/\.hei[cf]$/i.test(f.name))) throw 0;
+      upMsg('Converting your iPhone photo. This takes a few seconds…');
+      var h=await getHeic(), out=await h({blob:f,toType:'image/jpeg',quality:0.9}); if(Array.isArray(out)) out=out[0];
+      url=URL.createObjectURL(out); im=await loadImg(url);
+    }catch(e2){ upMsg('We couldn’t open that photo. Please try a JPG or PNG copy.',true); return; }
+  }
+  var W=im.naturalWidth, H=im.naturalHeight, s=Math.min(1,1536/Math.max(W,H));
+  var c=document.createElement('canvas'); c.width=Math.round(W*s); c.height=Math.round(H*s); c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+  URL.revokeObjectURL(url);
+  var ar=nearestAR(W/H);
+  photo={dataUrl:c.toDataURL('image/jpeg',0.88), ar:ar[0], aspect:ar[1], name:f.name};
+  $('thumb').src=photo.dataUrl; $('fname').textContent=f.name; $('preview').hidden=false; upMsg('');
+  showBefore();
+}
+$('file').addEventListener('change',function(){ takeFile(this.files[0]); this.value=''; });
+var drop=$('drop');
+['dragenter','dragover'].forEach(function(ev){ drop.addEventListener(ev,function(e){ e.preventDefault(); drop.classList.add('over'); }); });
+['dragleave','drop'].forEach(function(ev){ drop.addEventListener(ev,function(e){ e.preventDefault(); drop.classList.remove('over'); }); });
+drop.addEventListener('drop',function(e){ takeFile(e.dataTransfer.files[0]); });
+$('clearPhoto').onclick=function(){ photo=null; $('preview').hidden=true; $('file').click(); };
+
+/* ----- viewer ----- */
+var slider=$('slider');
+function setPos(p){ $('afterImg').style.clipPath='inset(0 0 0 '+p+'%)'; $('handle').style.left=p+'%'; }
+slider.addEventListener('input',function(){ setPos(slider.value); });
+function showBefore(){
+  $('empty').hidden=true; $('stage').style.aspectRatio=String(photo.aspect);
+  $('beforeImg').src=photo.dataUrl; $('beforeImg').hidden=false; $('tagB').hidden=false;
+  if(!current || !results[current] || results[current].status!=='done'){ $('afterImg').hidden=true; $('tagA').hidden=true; $('slider').hidden=true; $('handle').hidden=true; $('wmk').hidden=true; }
+}
+function showDesign(id){
+  current=id; var r=results[id]; var s=styleOf(id);
+  document.querySelectorAll('.opt').forEach(function(o){ o.classList.toggle('on',o.dataset.s===id); });
+  $('vbar').hidden=false; $('selName').textContent=s.t;
+  var e=estimate(id,batchMeta); $('selPrice').textContent=fmt(e.low)+' – '+fmt(e.high)+' ballpark';
+  $('save').hidden = !(r && r.status==='done');
+  if(r && r.status==='done'){
+    $('afterImg').src=r.image; $('afterImg').hidden=false; $('tagA').hidden=false; $('slider').hidden=false; $('handle').hidden=false; $('wmk').hidden=false; $('busy').hidden=true;
+    $('save').href=r.image; $('save').download='city-pods-'+id+(r.image.indexOf('image/png')>0?'.png':'.jpg');
+    if(slider.value==='50'||slider.value==='0'||slider.value==='100'){ slider.value=50; setPos(50); }
+  } else {
+    $('afterImg').hidden=true; $('tagA').hidden=true; $('slider').hidden=true; $('handle').hidden=true; $('wmk').hidden=true;
+    $('busy').hidden = !(r && r.status==='loading'); $('busyTxt').textContent='Designing your '+s.t+' room…';
+  }
+  $('regen').disabled = !!(r && r.status==='loading');
+  updateEstimate();
+}
+
+/* ----- option cards ----- */
+function renderOpts(){
+  $('opts').innerHTML = order.map(function(id){
+    var r=results[id]||{}, s=styleOf(id), e=estimate(id,batchMeta), th;
+    if(r.status==='done') th='<img alt="" src="'+r.image+'">';
+    else if(r.status==='error') th='<small class="err">'+r.error+'<br><span class="retry">Try again</span></small>';
+    else th='<small><div class="spin dk"></div>Designing…</small>';
+    return '<button type="button" class="opt'+(id===current?' on':'')+'" data-s="'+id+'"><div class="th">'+th+'</div><div class="tx"><b>'+s.t+'</b><em>'+fmt(e.low)+' – '+fmt(e.high)+'</em></div></button>';
+  }).join('');
+}
+$('opts').addEventListener('click',function(e){
+  var b=e.target.closest('.opt'); if(!b) return; var id=b.dataset.s;
+  if(results[id] && results[id].status==='error'){ generate([id]); return; }
+  showDesign(id);
+});
+$('regen').onclick=function(){ if(current) generate([current]); };
+
+/* ----- generation ----- */
+function goMsg(t){ $('goMsg').textContent=t; $('goMsg').hidden=!t; }
+function gateCheck(n){
+  if(leadSent || used+n<=FREE_IMAGES) return true;
+  goMsg('You’ve used your free designs. Send us your details below and we’ll unlock more, or your designer can create them with you.');
+  $('leadCard').scrollIntoView({behavior:'smooth',block:'start'}); return false;
+}
+async function generateOne(id, meta){
+  results[id]={status:'loading'}; renderOpts(); if(current===id) showDesign(id);
+  try{
+    var r=await fetch('/api/visualize',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({room:meta.room,mode:meta.mode,budget:meta.budget,style:id,notes:meta.notes,image:photo.dataUrl,aspectRatio:photo.ar})});
+    var j=await r.json().catch(function(){return {};});
+    if(!r.ok || !j.image) throw new Error(j.error || (r.status===404?'The design service isn’t running on this site yet.':'Something went wrong. Please try again.'));
+    results[id]={status:'done',image:j.image};
+  }catch(err){
+    results[id]={status:'error',error:(err&&err.message)||'Something went wrong. Please try again.'};
+  }
+  renderOpts();
+  if(id===current) showDesign(id);
+  else if(results[id].status==='done' && !(results[current]&&results[current].status==='done')) showDesign(id);
+}
+function generate(ids){
+  if(!photo){ goMsg('Please upload a photo of your room first.'); return; }
+  if(!gateCheck(ids.length)) return;
+  used+=ids.length; goMsg('');
+  ids.forEach(function(id){ generateOne(id,batchMeta); });
+}
+$('go').onclick=function(){
+  var ids=pickedStyles();
+  if(!photo){ goMsg('Please upload a photo of your room first.'); $('drop').scrollIntoView({behavior:'smooth',block:'center'}); return; }
+  if(!ids.length){ goMsg('Pick at least one style.'); return; }
+  if(!gateCheck(ids.length)) return;
+  batchMeta={room:val('room'),mode:val('mode'),budget:val('budget'),size:val('size'),notes:$('notes').value.trim().slice(0,300)};
+  order=ids; results={}; current=ids[0];
+  renderOpts(); showBefore(); showDesign(ids[0]);
+  generate(ids);
+  if(window.matchMedia('(max-width:920px)').matches) $('viewCard').scrollIntoView({behavior:'smooth',block:'start'});
+};
+
+/* ----- estimate ----- */
+function updateEstimate(){
+  var meta = batchMeta || {room:val('room'),budget:val('budget'),mode:val('mode'),size:val('size')};
+  var e=estimate(current,meta);
+  var roomName={bathroom:'Bathroom',kitchen:'Kitchen',living:'Living room'}[meta.room];
+  $('estNum').textContent=fmt(e.low)+' – '+fmt(e.high);
+  $('estSub').textContent=roomName+' · '+(meta.mode==='redesign'?'full redesign':'refresh')+' · '+{value:'value',mid:'mid-range',premium:'premium'}[meta.budget]+' · '+meta.size+(current?' · '+styleOf(current).t:'');
+}
+updateEstimate();
+
+/* ----- lead ----- */
+function shrink(dataUrl,max){ return loadImg(dataUrl).then(function(im){ var s=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight)); var c=document.createElement('canvas'); c.width=Math.round(im.naturalWidth*s); c.height=Math.round(im.naturalHeight*s); c.getContext('2d').drawImage(im,0,0,c.width,c.height); return c.toDataURL('image/jpeg',0.85); }).catch(function(){ return null; }); }
+function lMsg(t){ $('lMsg').textContent=t; $('lMsg').hidden=!t; }
+$('lead').addEventListener('submit', async function(e){
+  e.preventDefault();
+  var name=$('lName').value.trim(), email=$('lEmail').value.trim(), phone=$('lPhone').value.replace(/\D/g,''), zip=$('lZip').value.trim(), time=$('lTime').value;
+  var miss=[]; if(!name) miss.push('your name'); if(phone.length<10) miss.push('a 10-digit phone number'); if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) miss.push('a valid email'); if(!/^\d{5}$/.test(zip)) miss.push('your zip code'); if(!time) miss.push('when you’d like to start');
+  if(miss.length){ lMsg('Please add '+miss.join(', ')+'.'); return; }
+  if(!$('lConsent').checked){ lMsg('Please check the box so we can keep your photo and contact you.'); return; }
+  lMsg(''); $('lSend').disabled=true; $('lSend').textContent='Sending…';
+  var meta=batchMeta||{room:val('room'),mode:val('mode'),budget:val('budget'),size:val('size'),notes:$('notes').value.trim()};
+  var est=estimate(current,meta), r=current&&results[current];
+  var payload={contact:{name:name,email:email,phone:phone,zip:zip},timeline:time,room:meta.room,mode:meta.mode,budget:meta.budget,size:meta.size,notes:meta.notes||'',
+    style:current||'',styleName:current?styleOf(current).t:'',estimate:{low:Math.round(est.low),high:Math.round(est.high)},designsViewed:Object.keys(results).filter(function(k){return results[k].status==='done';}).length,
+    beforeImage: photo? await shrink(photo.dataUrl,1280):null, designImage: r&&r.status==='done'? await shrink(r.image,1280):null};
+  try{
+    var res=await fetch('/api/lead',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    var j=await res.json().catch(function(){return {};});
+    if(!res.ok) throw new Error(j.error||'We couldn’t send that. Please try again, or call (610) 701-1071.');
+    leadSent=true; $('lead').hidden=true; goMsg('');
+    $('lDone').hidden=false;
+    $('lDone').innerHTML='<h3>Thanks, '+name.split(' ')[0].replace(/[<>&"]/g,'')+'. We have your design.</h3><p class="hint">A City Pods designer will reach out within one business day to talk through your '+({bathroom:'bathroom',kitchen:'kitchen',living:'living room'}[meta.room])+' and set up a free on-site measure. You can keep creating designs above.</p>';
+  }catch(err){ lMsg(err.message); $('lSend').disabled=false; $('lSend').textContent='Send my design'; }
+});
+})();
+</script>
+</body>
+</html>
